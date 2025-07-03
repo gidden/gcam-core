@@ -42,7 +42,8 @@ module_energy_L261.Cstorage <- function(command, ...) {
              FILE = "energy/A61.globaltech_coef",
              FILE = "energy/A61.globaltech_cost",
              FILE = "energy/A61.globaltech_shrwt",
-             "L161.RsrcCurves_MtC_R"))
+             "L161.RsrcCurves_MtC_R",
+             "L161_Gidden2025_MtC_Totals"))
   } else if(command == driver.DECLARE_OUTPUTS) {
     return(c("L261.Rsrc",
              "L261.UnlimitRsrc",
