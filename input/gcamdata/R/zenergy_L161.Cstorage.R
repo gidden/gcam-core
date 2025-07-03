@@ -99,9 +99,9 @@ module_energy_L161.Cstorage <- function(command, ...) {
 
     # Build up storage potentials based on Gidden et al 2025
     L161_Gidden2025_MtC_Totals <- Gidden_Cstorage_MtCO2 %>%
-      inner_join(iso_GCAM_regID %>% select(-country_name, -GCAM_region_ID), by = "iso") %>%  # Merge and drop specified columns
+      inner_join(iso_GCAM_regID %>% select(-country_name, -region_GCAM3), by = "iso") %>%  # Merge and drop specified columns
       select(-iso) %>%  # Drop 'iso' column
-      group_by(storage_type, region_GCAM3) %>%  # Group by 'storage_type' and 'region_GCAM3'
+      group_by(storage_type, GCAM_region_ID) %>%  # Group by 'storage_type' and 'region_GCAM3'
       summarise(
         technical_potential = sum(technical_potential, na.rm = TRUE) / emissions.CONV_C_CO2,
         prudent_potential = sum(prudent_potential, na.rm = TRUE) / emissions.CONV_C_CO2,
