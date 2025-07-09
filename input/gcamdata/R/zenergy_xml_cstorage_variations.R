@@ -13,14 +13,36 @@
 #' the generated outputs: \code{ccs_supply_lowest.xml}. The corresponding file in the
 #' original data system was \code{batch_ccs_supply_lowest.xml.R} (energy XML).
 module_energy_cstorage_variations_xml <- function(command, ...) {
+  # --- inputs ---
+  MODULE_INPUTS <-
+    c(FILE = "common/GCAM_region_names", # mapping region ids to names
+      FILE = "energy/A61.Cstorage_curves", # for onshore supply curves
+      FILE = "energy/A61.Cstorage_curves_offshore", # for offshore curves
+      "L161_Gidden2025_MtC_Totals")
+  
+  # --- outputs ---
+  # different kinds of storage mapping to what is in L161_Gidden2025_MtC_Totals
+  storage_locales <- c("Onshore", "Offshore")
+  storage_categories <- c("technical_potential", "prudent_potential", "current_oil_and_gas_potential")
+  vol_combos <- expand.grid(locale=storage_locales, category=storage_categories)
+  vol_files <- paste0("cstorage_volume_", vol_combos$category, "_", vol_combos$locale, ".xml")
+  
+  # develop multipliers identical to L261.Cstorage
+  cost_multipliers <- data.frame(
+    multiplier = c("high", "default", "low", "lowest"),
+    value = c(0.8, 1.0, 3, 10)
+  )
+  cost_combos <- expand.grid(locale=storage_locales, kind=cost_multipliers$multiplier)
+  cost_files <- paste0("cstorage_cost_", cost_combos$kind, "_", cost_combos$locale, ".xml")
+  
+  # order is volume_kind_locale then cost_kind_locale
+  MODULE_OUTPUTS <- c(vol_files, cost_files)
+  
+  # --- module body ---
   if(command == driver.DECLARE_INPUTS) {
-    return(c(FILE = "common/GCAM_region_names", # mapping region ids to names
-             FILE = "energy/A61.Cstorage_curves", # for onshore supply curves
-             FILE = "energy/A61.Cstorage_curves_offshore", # for offshore curves
-             "L161_Gidden2025_MtC_Totals"
-    ))
+    return(MODULE_INPUTS)
   } else if(command == driver.DECLARE_OUTPUTS) {
-    return(c(XML = "ccs_supply_lowest2.xml"))
+    return(MODULE_OUTPUTS)
   } else if(command == driver.MAKE) {
     
     all_data <- list(...)[[1]]
@@ -36,11 +58,8 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
       Onshore = A61.Cstorage_curves,
       Offshore = A61.Cstorage_curves_offshore
     )
-    regions <- GCAM_region_names
-    storage_kinds <- c("technical_potential", "prudent_potential", "current_oil_and_gas_potential")
     
     # --- volumetric data ---
-    
     # Define the create_vol_df function
     create_volume_df <- function(data, curve_data, kind) {
       data %>%
@@ -58,7 +77,7 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
         left_join(curve_data[[kind]] %>% mutate(dummy_key = 1), by = "dummy_key") %>%
         select(-c(dummy_key)) %>% # Remove temporary column after cross join
         # Merge with regions on GCAM_region_ID
-        left_join_error_no_match(regions, by = "GCAM_region_ID") %>%
+        left_join_error_no_match(GCAM_region_names, by = "GCAM_region_ID") %>%
         # Create new column based on formula
         mutate(available = round(fraction * volume, DIGITS_COST)) %>%
         # Drop unnecessary columns
@@ -68,17 +87,12 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
     }
     
     # develop volume dataframes
-    onshore_vol <- create_volume_df(L161_Gidden2025_MtC_Totals, curve_data, 'Onshore')
-    offshore_vol <- create_volume_df(L161_Gidden2025_MtC_Totals, curve_data, 'Offshore')
-    
-    # --- cost data ---
-    
-    # develop multipliers identical to L261.Cstorage
-    multipliers <- data.frame(
-      multiplier = c("high", "default", "low", "lowest"),
-      value = c(0.8, 1.0, 3, 10)
+    vol_dfs <- list(
+      Onshore = create_volume_df(L161_Gidden2025_MtC_Totals, curve_data, 'Onshore'),
+      Offshore = create_volume_df(L161_Gidden2025_MtC_Totals, curve_data, 'Offshore')
     )
     
+    # --- cost data ---
     # a function to create cost dataframes
     create_cost_df <- function(curve_data, kind) {
       factor <- emissions.CONV_C_CO2 / gdp_deflator(2005, 1990)
@@ -86,7 +100,7 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
       curve_data[[kind]] %>%
         # Cross join with `regions`
         mutate(dummy_key = 1) %>%
-        left_join(regions %>% mutate(dummy_key = 1), by = "dummy_key") %>%
+        left_join(GCAM_region_names %>% mutate(dummy_key = 1), by = "dummy_key") %>%
         select(-dummy_key) %>%  # Remove temporary key column
         
         # Cross join with `multipliers`
@@ -105,16 +119,33 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
     }
     
     # develop cost dataframes
-    onshore_cost <- create_cost_df(curve_data, 'Onshore')
-    offshore_cost <- create_cost_df(curve_data, 'Offshore')
+    cost_dfs <- list(
+      Onshore = create_cost_df(curve_data, 'Onshore'),
+      Offshore = create_cost_df(curve_data, 'Offshore')
+    )
     
-    # Produce outputs
-    create_xml("ccs_supply_lowest2.xml") %>%
-      add_xml_data(L261.RsrcCurves_C_lowest, "RsrcCurves") %>%
-      add_precursors("L161_Gidden2025_MtC_Totals") ->
-      ccs_supply_lowest2.xml
+    # --- Produce outputs ---
+    # order is volume_kind_locale then cost_kind_locale
+    for (locale in storage_locales) {
+      for (cat in storage_categories) { # volume
+        fname <- paste0("cstorage_volume_", cat, "_", locale, ".xml")
+        create_xml(fname) %>%
+          add_xml_data(vol_dfs[[locale]] %>% filter(category == cat) %>% select(-category), "RsrcCurves") %>%
+          add_precursors("L161_Gidden2025_MtC_Totals") ->
+          x
+        assign(fname, x)
+      }
+      for (kind in cost_multipliers$multiplier) { # costs
+        fname <- paste0("cstorage_cost_", kind, "_", locale, ".xml")
+        create_xml(fname) %>%
+          add_xml_data(cost_dfs[[locale]] %>% filter(multiplier == kind) %>% select(-multiplier), "RsrcCurves") %>%
+          add_precursors("L161_Gidden2025_MtC_Totals") ->
+          x
+        assign(fname, x)
+      }
+    }
     
-    return_data(ccs_supply_lowest2.xml)
+    return_data(MODULE_OUTPUTS)
   } else {
     stop("Unknown command")
   }
