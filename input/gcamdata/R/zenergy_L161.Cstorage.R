@@ -23,7 +23,7 @@ module_energy_L161.Cstorage <- function(command, ...) {
              FILE = "energy/Dooley_Cstorage_RG3_MtCO2",
              FILE = "energy/GiddenEtAl_2025_PrudentStorage_SI"))
   } else if(command == driver.DECLARE_OUTPUTS) {
-    return(c("L161.RsrcCurves_MtC_R"))
+    return(c("L161.RsrcCurves_MtC_R", "L161_Gidden2025_MtC_Totals"))
   } else if(command == driver.MAKE) {
 
     all_data <- list(...)[[1]]
