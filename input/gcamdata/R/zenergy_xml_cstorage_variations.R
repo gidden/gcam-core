@@ -39,6 +39,8 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
     regions <- GCAM_region_names
     storage_kinds <- c("technical_potential", "prudent_potential", "current_oil_and_gas_potential")
     
+    # --- volumetric data ---
+    
     # Define the create_vol_df function
     create_volume_df <- function(data, curve_data, kind) {
       data %>%
@@ -56,7 +58,7 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
         left_join(curve_data[[kind]] %>% mutate(dummy_key = 1), by = "dummy_key") %>%
         select(-c(dummy_key)) %>% # Remove temporary column after cross join
         # Merge with regions on GCAM_region_ID
-        left_join(regions, by = "GCAM_region_ID") %>%
+        left_join_error_no_match(regions, by = "GCAM_region_ID") %>%
         # Create new column based on formula
         mutate(available = round(fraction * volume, DIGITS_COST)) %>%
         # Drop unnecessary columns
@@ -68,6 +70,43 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
     # develop volume dataframes
     onshore_vol <- create_volume_df(L161_Gidden2025_MtC_Totals, curve_data, 'Onshore')
     offshore_vol <- create_volume_df(L161_Gidden2025_MtC_Totals, curve_data, 'Offshore')
+    
+    # --- cost data ---
+    
+    # develop multipliers identical to L261.Cstorage
+    multipliers <- data.frame(
+      multiplier = c("high", "default", "low", "lowest"),
+      value = c(0.8, 1.0, 3, 10)
+    )
+    
+    # a function to create cost dataframes
+    create_cost_df <- function(curve_data, kind) {
+      factor <- emissions.CONV_C_CO2 / gdp_deflator(2005, 1990)
+      
+      curve_data[[kind]] %>%
+        # Cross join with `regions`
+        mutate(dummy_key = 1) %>%
+        left_join(regions %>% mutate(dummy_key = 1), by = "dummy_key") %>%
+        select(-dummy_key) %>%  # Remove temporary key column
+        
+        # Cross join with `multipliers`
+        mutate(dummy_key = 1) %>%
+        left_join(multipliers %>% mutate(dummy_key = 1), by = "dummy_key") %>%
+        select(-dummy_key) %>%  # Remove temporary key column
+        
+        # Compute extraction cost dynamically, similar to assign(lambda ...)
+        mutate(extractioncost = round(cost_2005USDtCO2 * value * factor, energy.DIGITS_COST)) %>%
+        
+        # Drop unnecessary columns
+        select(-c(fraction, value, GCAM_region_ID, cost_2005USDtCO2)) %>%
+        
+        # Sort by specified columns
+        arrange(multiplier, region, grade)
+    }
+    
+    # develop cost dataframes
+    onshore_cost <- create_cost_df(curve_data, 'Onshore')
+    offshore_cost <- create_cost_df(curve_data, 'Offshore')
     
     # Produce outputs
     create_xml("ccs_supply_lowest2.xml") %>%
