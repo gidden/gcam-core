@@ -16,11 +16,11 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
   if(command == driver.DECLARE_INPUTS) {
     return(c(FILE = "common/GCAM_region_names", # mapping region ids to names
              FILE = "energy/A61.Cstorage_curves", # for onshore supply curves
-             FILE = "energy/A61.globaltech_cost", # for offshore cost
-             "L161_Gidden2025_MtC_Totals"))
+             FILE = "energy/A61.Cstorage_curves_offshore", # for offshore curves
+             "L161_Gidden2025_MtC_Totals"
+    ))
   } else if(command == driver.DECLARE_OUTPUTS) {
-    #return(c(XML = "ccs_supply_lowest.xml"))
-    return()
+    return(c(XML = "ccs_supply_lowest2.xml"))
   } else if(command == driver.MAKE) {
     
     all_data <- list(...)[[1]]
@@ -28,57 +28,54 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
     # Load required inputs
     GCAM_region_names <- get_data(all_data, "common/GCAM_region_names")
     A61.Cstorage_curves <- get_data(all_data, "energy/A61.Cstorage_curves")
+    A61.Cstorage_curves_offshore <- get_data(all_data, "energy/A61.Cstorage_curves_offshore")
+    L161_Gidden2025_MtC_Totals <- get_data(all_data, "L161_Gidden2025_MtC_Totals")
     
-    # --- costs ---
-    # Starting with variations for onshore costs costs
-    # Note that the multipliers were created for the SSPs and that high, low, and lowest is the level of CCS use and not cost.
-    # these data are taken from the code in zenergy_L261.CStorage.R
-    multipliers <- data.frame(
-      kind = c("high", "default", "low", "lowest"),
-      multiplier = c(0.8, 1.0, 3, 10)
+    # Create helper variables
+    curve_data <- list(
+      Onshore = A61.Cstorage_curves,
+      Offshore = A61.Cstorage_curves_offshore
     )
-    L261.Cstorage_onshore_costs <- A61.Cstorage_curves %>%
-      mutate(value = round(cost_2005USDtCO2 * emissions.CONV_C_CO2 / gdp_deflator(2005, 1990), energy.DIGITS_COST)) %>%
-      select(-c(fraction, cost_2005USDtCO2)) %>%
-      repeat_add_columns(as_tibble(multipliers))  %>%
-      mutate(extractioncost = multiplier * value) %>%
-      select(-c(multiplier, value)) %>%
-      repeat_add_columns(tibble(region = unique(GCAM_region_names$region)))
-      
-    # STOPPING HERE. TODO: loop over dataframe and create xml files. I think the below will work
-    # Split the dataframe into groups
-    grouped_data <- df %>%
-      group_split(group)
+    regions <- GCAM_region_names
+    storage_kinds <- c("technical_potential", "prudent_potential", "current_oil_and_gas_potential")
     
-    # Loop over each group
-    for (subset_df in grouped_data) {
-      group_name <- subset_df$group[1] # Extract group name
-      cat("Subset for group:", group_name, "\n")
-      print(subset_df)
+    # Define the create_vol_df function
+    create_volume_df <- function(data, curve_data, kind) {
+      data %>%
+        # Filter data where storage_type matches `kind`
+        filter(storage_type == kind) %>%
+        # Melt the DataFrame (convert wide to long format)
+        pivot_longer(
+          cols = storage_kinds,
+          names_to = "category",
+          values_to = "volume"
+        ) %>%
+        # Merge (join) with the curve_data for the given `kind`
+        # Equivalent to pandas merge(..., how='cross')
+        mutate(dummy_key = 1) %>% # Create a key for cross join
+        left_join(curve_data[[kind]] %>% mutate(dummy_key = 1), by = "dummy_key") %>%
+        select(-c(dummy_key)) %>% # Remove temporary column after cross join
+        # Merge with regions on GCAM_region_ID
+        left_join(regions, by = "GCAM_region_ID") %>%
+        # Create new column based on formula
+        mutate(available = round(fraction * volume, DIGITS_COST)) %>%
+        # Drop unnecessary columns
+        select(-c(storage_type, volume, fraction, GCAM_region_ID, cost_2005USDtCO2)) %>%
+        # Sort by specific columns
+        arrange(category, region, grade)
     }
     
-    
-    # --- volumes ---
-  
-    # below are the lines from zenergy_L161.Cstorage that generates the grades
-    # NOTE: Not including any offshore carbon resources in the onshore resource estimates. Offshore is considered an unlimited resource
-    filter(!grepl("Offshore", variable)) %>%
-    # Repeat by number of grades, and multiply by the fraction of the total resource assigned to each grade
-    repeat_add_columns(tibble(grade = unique(A61.Cstorage_curves$grade))) %>%
-    left_join_error_no_match(A61.Cstorage_curves, by = "grade") %>%
-    mutate(available = value * fraction)
-  
-    # -- haven't gotten past here yet --
-  
-    # ===================================================
+    # develop volume dataframes
+    onshore_vol <- create_volume_df(L161_Gidden2025_MtC_Totals, curve_data, 'Onshore')
+    offshore_vol <- create_volume_df(L161_Gidden2025_MtC_Totals, curve_data, 'Offshore')
     
     # Produce outputs
-    create_xml("ccs_supply_lowest.xml") %>%
+    create_xml("ccs_supply_lowest2.xml") %>%
       add_xml_data(L261.RsrcCurves_C_lowest, "RsrcCurves") %>%
-      add_precursors("L261.RsrcCurves_C_lowest") ->
-      ccs_supply_lowest.xml
+      add_precursors("L161_Gidden2025_MtC_Totals") ->
+      ccs_supply_lowest2.xml
     
-    return_data(ccs_supply_lowest.xml)
+    return_data(ccs_supply_lowest2.xml)
   } else {
     stop("Unknown command")
   }
