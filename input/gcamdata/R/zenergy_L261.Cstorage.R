@@ -42,8 +42,7 @@ module_energy_L261.Cstorage <- function(command, ...) {
              FILE = "energy/A61.globaltech_coef",
              FILE = "energy/A61.globaltech_cost",
              FILE = "energy/A61.globaltech_shrwt",
-             "L161.RsrcCurves_MtC_R",
-             "L161_Gidden2025_MtC_Totals"))
+             "L161.RsrcCurves_MtC_R"))
   } else if(command == driver.DECLARE_OUTPUTS) {
     return(c("L261.Rsrc",
              "L261.UnlimitRsrc",
@@ -382,7 +381,6 @@ module_energy_L261.Cstorage <- function(command, ...) {
       add_legacy_name("L261.GlobalTechShrwt_C_nooffshore") %>%
       add_precursors("energy/A61.globaltech_shrwt") ->
       L261.GlobalTechShrwt_C_nooffshore
-
 
     return_data(L261.Rsrc, L261.UnlimitRsrc, L261.RsrcCurves_C, L261.ResTechShrwt_C, L261.Supplysector_C, L261.SubsectorLogit_C, L261.SubsectorShrwtFllt_C, L261.StubTech_C, L261.GlobalTechCoef_C, L261.GlobalTechCost_C, L261.GlobalTechShrwt_C, L261.GlobalTechCost_C_High, L261.GlobalTechShrwt_C_nooffshore, L261.RsrcCurves_C_high, L261.RsrcCurves_C_low, L261.RsrcCurves_C_lowest)
   } else {
