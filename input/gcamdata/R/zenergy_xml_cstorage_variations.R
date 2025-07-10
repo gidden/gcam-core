@@ -2,16 +2,15 @@
 
 # TODO: write docs
 
-#' module_energy_ccs_supply_lowest_xml
+#' module_energy_cstorage_variations_xml
 #'
-#' Construct XML data structure for \code{ccs_supply_lowest.xml}.
+#' Construct XML data structure for \code{cstorage_cost_*xml} and \code{cstorage_volume_*xml}.
 #'
 #' @param command API command to execute
 #' @param ... other optional parameters, depending on command
 #' @return Depends on \code{command}: either a vector of required inputs,
 #' a vector of output names, or (if \code{command} is "MAKE") all
-#' the generated outputs: \code{ccs_supply_lowest.xml}. The corresponding file in the
-#' original data system was \code{batch_ccs_supply_lowest.xml.R} (energy XML).
+#' the generated outputts
 module_energy_cstorage_variations_xml <- function(command, ...) {
   # --- inputs ---
   MODULE_INPUTS <-
