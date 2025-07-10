@@ -130,7 +130,7 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
       for (cat in storage_categories) { # volume
         fname <- paste0("cstorage_volume_", cat, "_", locale, ".xml")
         create_xml(fname) %>%
-          add_xml_data(vol_dfs[[locale]] %>% filter(category == cat) %>% select(-category), "RsrcCurves") %>%
+          add_xml_data(vol_dfs[[locale]] %>% filter(category == cat) %>% select(-category), "RsrcCurvesAvail") %>%
           add_precursors("L161_Gidden2025_MtC_Totals") ->
           x
         assign(fname, x)
@@ -138,7 +138,7 @@ module_energy_cstorage_variations_xml <- function(command, ...) {
       for (kind in cost_multipliers$multiplier) { # costs
         fname <- paste0("cstorage_cost_", kind, "_", locale, ".xml")
         create_xml(fname) %>%
-          add_xml_data(cost_dfs[[locale]] %>% filter(multiplier == kind) %>% select(-multiplier), "RsrcCurves") %>%
+          add_xml_data(cost_dfs[[locale]] %>% filter(multiplier == kind) %>% select(-multiplier), "RsrcCurvesExtCost") %>%
           add_precursors("L161_Gidden2025_MtC_Totals") ->
           x
         assign(fname, x)
