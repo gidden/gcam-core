@@ -382,7 +382,6 @@ module_energy_L261.Cstorage <- function(command, ...) {
       add_precursors("energy/A61.globaltech_shrwt") ->
       L261.GlobalTechShrwt_C_nooffshore
 
-
     return_data(L261.Rsrc, L261.UnlimitRsrc, L261.RsrcCurves_C, L261.ResTechShrwt_C, L261.Supplysector_C, L261.SubsectorLogit_C, L261.SubsectorShrwtFllt_C, L261.StubTech_C, L261.GlobalTechCoef_C, L261.GlobalTechCost_C, L261.GlobalTechShrwt_C, L261.GlobalTechCost_C_High, L261.GlobalTechShrwt_C_nooffshore, L261.RsrcCurves_C_high, L261.RsrcCurves_C_low, L261.RsrcCurves_C_lowest)
   } else {
     stop("Unknown command")
